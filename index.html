@@ -180,14 +180,14 @@ const LS='terrario.v1';
 try{animals=JSON.parse(localStorage.getItem(LS)||'{}')||{}}catch(e){animals={}}
 const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(animals))}catch(e){}};
 function toast(t){const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',2600)}
-function persist(a){animals[a.id]=a;saveLocal();render()}
-function removeA(id){delete animals[id];saveLocal()}
+function persist(a){animals[a.id]=a;saveLocal();render();cloudSet(a)}
+function removeA(id){delete animals[id];saveLocal();cloudDel(id)}
 
 let cfg={cal:'ics',hour:'09:00',clientId:''};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('terrario.cfg')||'{}'))}catch(e){}
 if(['ics','google','off'].indexOf(cfg.cal)<0)cfg.cal='ics';
 let calMsg='';
-function saveCfg(){try{localStorage.setItem('terrario.cfg',JSON.stringify(cfg))}catch(e){}}
+function saveCfg(local){try{localStorage.setItem('terrario.cfg',JSON.stringify(cfg))}catch(e){}if(!local&&typeof cloudCfg==='function')cloudCfg()}
 const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Lisbon';
 function localAt(ds,hm,plus){const p=String(hm||'09:00').split(':').map(Number),d=parse(ds);d.setHours(p[0]||0,(p[1]||0)+(plus||0),0,0);return ymd(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':00'}
 function evText(a){const sp=a.sp==='outro'&&a.spName?a.spName:spById(a.sp).n.replace(/\s*\(.*\)/,''),f=a.food||{};return{title:'Alimentar '+a.name+' ('+sp+')',desc:'Comida: '+[f.type,f.size,f.qty>1?'× '+f.qty:''].filter(Boolean).join(' ')+'. Confirma a refeição na app Terrário.'}}
@@ -268,13 +268,67 @@ const lastW=a=>(a.events||[]).filter(e=>e.t==='weight').sort((x,y)=>y.d.localeCo
 const avatar=a=>a.photo&&/^data:image\//.test(a.photo)?'<img alt="" src="'+esc(a.photo)+'">':esc((a.name||'?').trim().charAt(0).toUpperCase());
 const subOf=a=>{const s=spById(a.sp);return esc((a.sp==='outro'&&a.spName?a.spName:s.n)+(a.morph?' · '+a.morph:''))};
 
+/* ---------- conta (Firebase) ---------- */
+const FB_CONFIG={apiKey:"AIzaSyDmHUbfw2qmcFgf3F_FwXtWn4-3NwzTo4Q",authDomain:"terrario-7eb1f.firebaseapp.com",projectId:"terrario-7eb1f",storageBucket:"terrario-7eb1f.firebasestorage.app",messagingSenderId:"941432222473",appId:"1:941432222473:web:f0dc866ec8f02e9bf619d8"};
+const FBV='https://www.gstatic.com/firebasejs/10.12.2/';
+let fb=null,fbUser=null,fbUnsub=null,acctState=FB_CONFIG?'loading':'none';
+const clean=o=>JSON.parse(JSON.stringify(o));
+function cloudSet(a){if(!fb||!fbUser)return;const F=fb.F;F.setDoc(F.doc(fb.db,'users',fbUser.uid,'animals',a.id),clean(a)).catch(e=>toast('Não sincronizou: '+(e&&e.code||'erro')+'. Fica guardado no telemóvel.'))}
+function cloudDel(id){if(!fb||!fbUser)return;const F=fb.F;F.deleteDoc(F.doc(fb.db,'users',fbUser.uid,'animals',id)).catch(()=>{})}
+function cloudCfg(){if(!fb||!fbUser)return;const F=fb.F;F.setDoc(F.doc(fb.db,'users',fbUser.uid,'meta','settings'),{cal:cfg.cal,hour:cfg.hour,clientId:cfg.clientId||''}).catch(()=>{})}
+const AUTHERR={'auth/invalid-email':'Esse email não é válido.','auth/missing-password':'Escreve a palavra-passe.','auth/user-not-found':'Email ou palavra-passe errados.','auth/wrong-password':'Email ou palavra-passe errados.','auth/invalid-credential':'Email ou palavra-passe errados.','auth/invalid-login-credentials':'Email ou palavra-passe errados.','auth/email-already-in-use':'Já existe uma conta com esse email. Usa “Entrar”.','auth/weak-password':'A palavra-passe tem de ter pelo menos 6 caracteres.','auth/network-request-failed':'Sem internet. Tenta de novo quando tiveres rede.','auth/too-many-requests':'Demasiadas tentativas. Espera uns minutos.','auth/operation-not-allowed':'O login com email não está ativo no Firebase (passo 2 do guia).','auth/configuration-not-found':'O login com email não está ativo no Firebase (passo 2 do guia).'};
+const authMsg=e=>AUTHERR[e&&e.code]||('Não foi possível entrar ('+((e&&e.code)||'erro')+').');
+async function fbInit(){
+  if(!FB_CONFIG)return;
+  try{
+    const [A,Au,F]=await Promise.all([import(FBV+'firebase-app.js'),import(FBV+'firebase-auth.js'),import(FBV+'firebase-firestore.js')]);
+    const app=A.initializeApp(FB_CONFIG);let db;
+    try{db=F.initializeFirestore(app,{localCache:F.persistentLocalCache({tabManager:F.persistentSingleTabManager()})})}catch(e){db=F.getFirestore(app)}
+    fb={Au,F,auth:Au.getAuth(app),db};
+    Au.onAuthStateChanged(fb.auth,u=>{
+      if(fbUnsub){fbUnsub();fbUnsub=null}
+      fbUser=u||null;
+      if(u){acctState='in';if(st.view==='login')st.view='home';subscribe(u);render()}
+      else{acctState='out';let skip='';try{skip=localStorage.getItem('terrario.skip')||''}catch(e){}if(skip!=='1'){st.view='login'}render()}
+    });
+  }catch(e){acctState='error';render()}
+}
+function subscribe(u){
+  const F=fb.F;let first=true;
+  fbUnsub=F.onSnapshot(F.collection(fb.db,'users',u.uid,'animals'),{includeMetadataChanges:false},snap=>{
+    const next={};snap.forEach(d=>{next[d.id]=d.data()});
+    if(first){first=false;let done='';try{done=localStorage.getItem('terrario.mig.'+u.uid)||''}catch(e){}
+      if(!done){const loc=Object.values(animals).filter(a=>!next[a.id]);loc.forEach(a=>{next[a.id]=a;cloudSet(a)});try{localStorage.setItem('terrario.mig.'+u.uid,'1')}catch(e){}if(loc.length)toast(loc.length+' '+plural(loc.length,'animal enviado','animais enviados')+' para a tua conta')}}
+    animals=next;saveLocal();render();
+  },e=>toast('Erro ao sincronizar: '+(e&&e.code||'')+'. Confirma as regras do Firestore (passo 3).'));
+  F.getDoc(F.doc(fb.db,'users',u.uid,'meta','settings')).then(d=>{if(d.exists()){const v=d.data();if(v.cal)cfg.cal=v.cal;if(v.hour)cfg.hour=v.hour;if(v.clientId)cfg.clientId=v.clientId;saveCfg(true)}}).catch(()=>{});
+}
+function loginView(){
+  return '<header class="top"><h1>Terrário</h1></header><div class="empty" style="text-align:left"><h2 style="font-size:22px;margin-bottom:6px">Entra na tua conta</h2><p class="muted" style="margin:0 0 16px">Os teus animais e registos ficam guardados na tua conta e aparecem em qualquer telemóvel onde entres.</p>'+
+  '<form id="lf"><div class="f"><label for="l_em">Email</label><input id="l_em" type="email" autocomplete="username" autocapitalize="off" required></div>'+
+  '<div class="f"><label for="l_pw">Palavra-passe</label><input id="l_pw" type="password" autocomplete="current-password" minlength="6" required></div>'+
+  '<p class="small" id="l_msg" style="color:var(--warn);min-height:1.2em;margin:0 0 6px"></p>'+
+  '<div class="acts"><button class="btn pri" data-m="in">Entrar</button><button class="btn" data-m="up">Criar conta</button></div></form>'+
+  '<div class="acts"><button class="btn" data-act="pwreset" style="background:transparent">Esqueci-me da palavra-passe</button></div>'+
+  '<div class="acts"><button class="btn" data-act="skiplogin" style="background:transparent;color:var(--mute)">Usar sem conta (só neste telemóvel)</button></div></div>';
+}
+async function doLogin(mode){
+  const em=$('#l_em').value.trim(),pw=$('#l_pw').value,msg=$('#l_msg');
+  if(!fb){msg.textContent=acctState==='error'?'Não foi possível ligar ao servidor. Tens internet?':'A ligar… tenta daqui a um segundo.';return}
+  msg.style.color='var(--mute)';msg.textContent=mode==='up'?'A criar conta…':'A entrar…';
+  try{if(mode==='up')await fb.Au.createUserWithEmailAndPassword(fb.auth,em,pw);else await fb.Au.signInWithEmailAndPassword(fb.auth,em,pw);try{localStorage.removeItem('terrario.skip')}catch(e){}}
+  catch(e){msg.style.color='var(--warn)';msg.textContent=authMsg(e)}
+}
+async function pwReset(){const em=($('#l_em')||{}).value||'',msg=$('#l_msg');if(!em.trim()){msg.textContent='Escreve primeiro o teu email.';return}if(!fb)return;try{await fb.Au.sendPasswordResetEmail(fb.auth,em.trim());msg.style.color='var(--acc)';msg.textContent='Enviámos um email para redefinires a palavra-passe (vê também o spam).'}catch(e){msg.style.color='var(--warn)';msg.textContent=authMsg(e)}}
+
 function render(){
   const app=$('#app');
+  if(st.view==='login'){app.innerHTML=loginView();$('#fab').style.display='none';return}
   if(st.view==='animal'&&animals[st.aid]){app.innerHTML=animalView(animals[st.aid]);drawChart();$('#fab').style.display='none';return}
   st.view='home';$('#fab').style.display='grid';
   const list=Object.values(animals).sort((x,y)=>{const a=nextInfo(x),b=nextInfo(y);return (a?a.days:999)-(b?b.days:999)||(x.name||'').localeCompare(y.name||'')});
   const due=list.filter(a=>{const n=nextInfo(a);return n&&n.days<=0}).length;
-  const sync='<span class="sync on"><i></i>Guardado neste telemóvel</span>';
+  const sync=acctState==='in'?'<span class="sync on"><i></i>Guardado na conta '+esc(fbUser&&fbUser.email||'')+'</span>':'<span class="sync"><i></i>Guardado só neste telemóvel</span>';
   let h='<header class="top"><h1>Terrário</h1><button class="ib" data-act="settings" aria-label="Definições e cópia de segurança"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></header>';
   if(!list.length){
     h+='<div class="empty"><svg viewBox="0 0 120 80" fill="none"><path d="M8 58c14-22 30 8 46-10s28-24 42-8 10 26-6 24" stroke="#7fdc8f" stroke-width="7" stroke-linecap="round"/><circle cx="94" cy="62" r="2.6" fill="#090b0a"/></svg><h2 style="font-size:22px;margin-bottom:8px">Adiciona o teu primeiro animal</h2><p class="muted" style="margin:0 0 18px">Cobras, lagartos, aracnídeos, anfíbios… Cada um fica com o seu calendário de refeições, pesos e mudas.</p><button class="btn pri" data-act="new">Adicionar animal</button><p class="note">'+sync+'</p></div>';
@@ -421,7 +475,8 @@ function dayForm(a,d){
 }
 function settings(){
   if(cfg.cal==='google')loadGis().catch(()=>{});
-  openSheet('<h3>Dados e lembretes</h3><p class="muted">Os teus animais estão guardados só neste telemóvel. Faz uma cópia de segurança de vez em quando (e antes de trocares de telemóvel).</p>'+
+  const acc=acctState==='in'?'<p class="muted">Conta: <b style="color:var(--ink)">'+esc(fbUser.email)+'</b>. Os teus dados estão guardados online e neste telemóvel. Uma cópia de vez em quando continua a ser boa ideia.</p><div class="acts"><button class="btn" data-act="logout">Terminar sessão</button></div>':(FB_CONFIG?'<p class="muted">Estás a usar a app sem conta: os dados ficam só neste telemóvel.</p><div class="acts"><button class="btn pri" data-act="gologin">Entrar / criar conta</button></div>':'<p class="muted">Os teus animais estão guardados só neste telemóvel. Faz uma cópia de segurança de vez em quando (e antes de trocares de telemóvel).</p>');
+  openSheet('<h3>Dados e lembretes</h3>'+acc+
   '<div class="acts"><button class="btn" data-act="export">Exportar cópia (.json)</button><button class="btn" data-act="import">Importar cópia</button></div>'+
   '<h3 style="margin-top:22px;font-size:17px">Lembretes no calendário</h3>'+
   '<div class="f"><label for="s_mode">Como criar os lembretes</label><select id="s_mode">'+opts([['ics','Botão “Adicionar ao calendário” (qualquer telemóvel)'],['google','Automático no Google Calendar'],['off','Sem lembretes']],cfg.cal)+'</select></div>'+
@@ -452,6 +507,10 @@ document.addEventListener('click',async ev=>{
   else if(act==='delask'&&a)openSheet('<h3>Apagar '+esc(a.name)+'?</h3><p class="muted">Todos os registos deste animal serão apagados. Não dá para desfazer.</p><div class="acts"><button class="btn" data-act="close">Cancelar</button><button class="btn bad" data-act="delyes">Apagar</button></div>');
   else if(act==='delyes'&&a){delCal(a,tokFor());removeA(a.id);closeSheet();st.view='home';render();toast('Animal apagado')}
   else if(act==='settings')settings();
+  else if(act==='skiplogin'){try{localStorage.setItem('terrario.skip','1')}catch(e){}st.view='home';render()}
+  else if(act==='gologin'){closeSheet();try{localStorage.removeItem('terrario.skip')}catch(e){}st.view='login';render()}
+  else if(act==='pwreset')pwReset();
+  else if(act==='logout'&&fb){closeSheet();fb.Au.signOut(fb.auth).then(()=>{animals={};saveLocal();try{localStorage.removeItem('terrario.skip')}catch(e){}st.view='login';render()})}
   else if(act==='glink'){const tp=needToken();tp.catch(()=>{});$('#calst').textContent='A ligar à Google…';syncAll(tp)}
   else if(act==='ics'&&animals[b.dataset.id])addToCalendar(animals[b.dataset.id]);
   else if(act==='export')doExport();
@@ -477,6 +536,7 @@ function spChanged(){const sp=spById($('#f_sp').value);$('#morphs').innerHTML=op
 function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const S=256,c=document.createElement('canvas'),r=Math.min(1,S/Math.max(img.width,img.height));c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.8))};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
 document.addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,v=id=>($('#'+id)||{}).value||'';
+  if(f.id==='lf'){doLogin(e.submitter&&e.submitter.dataset.m==='up'?'up':'in');return}
   if(f.id==='af'){
     const old=animals[f.dataset.id],sp=$('#f_sp').value;
     const a=old?structuredClone(old):{id:nid('a'),events:[],created:today()};
@@ -504,6 +564,7 @@ function doExport(){
 
 /* ---------- arranque ---------- */
 render();
+fbInit();
 if(cfg.cal==='google'&&cfg.clientId)loadGis().catch(()=>{});
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
