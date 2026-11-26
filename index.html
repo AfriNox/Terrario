@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#090b0a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Terrário">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<title>Terrário</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, practical keeper's logbook — the app itself is the picture
+   IDEA: a vivarium log card: each animal a card, a feeding calendar like a keeper's wall chart
+   PICTURE: the animal list and the month calendar, large, at the top
+   COLOUR and TYPE: always black (asked for), jade feeding green, coral for late/refused, blue for sheds; Sora + Manrope
+   LAYOUT: one column up to 760px, sheets slide up from the bottom on phones */
+:root{color-scheme:dark;--bg:#090b0a;--s1:#121614;--s2:#1a201d;--s3:#232b27;--line:#2a332e;--ink:#e9eeea;--mute:#93a099;--acc:#7fdc8f;--accd:#173a22;--warn:#ff7c5f;--warnd:#3d1a13;--due:#f4d35e;--dued:#3a3212;--blue:#71b7ff;--blued:#152c44}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Sora,Manrope,sans-serif;margin:0;line-height:1.1;text-wrap:balance}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.wrap{max-width:760px;margin:0 auto;padding:max(16px,env(safe-area-inset-top)) max(4vw,14px,env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) max(4vw,14px,env(safe-area-inset-left))}
+header.top{display:flex;align-items:center;gap:12px;padding:6px 0 18px}
+header.top h1{font-size:28px;flex:1}
+.ib{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--s1);display:grid;place-items:center;flex:none}
+.ib svg{width:20px;height:20px}
+.btn{min-height:44px;padding:0 18px;border-radius:12px;border:1px solid var(--line);background:var(--s2);font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.btn.pri{background:var(--acc);color:#06140a;border-color:var(--acc)}
+.btn.bad{background:transparent;color:var(--warn);border-color:var(--warnd)}
+.btn.full{width:100%}
+.muted{color:var(--mute)}
+.small{font-size:13px}
+.today{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.today h2{font-size:20px}
+.cards{display:grid;gap:10px}
+.card{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;background:var(--s1);border:1px solid var(--line);border-radius:16px;padding:12px;text-align:left;width:100%}
+.av{width:56px;height:56px;border-radius:14px;background:var(--s3);display:grid;place-items:center;overflow:hidden;font:700 20px Sora,sans-serif;color:var(--acc)}
+.av img{width:100%;height:100%;object-fit:cover}
+.card b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .sub{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--s3);color:var(--mute);white-space:nowrap;margin-top:4px}
+.pill.ok{background:var(--accd);color:var(--acc)}.pill.due{background:var(--dued);color:var(--due)}.pill.late{background:var(--warnd);color:var(--warn)}
+.feedq{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--accd);background:var(--accd);color:var(--acc);font-weight:700;font-size:14px}
+.empty{background:var(--s1);border:1px dashed var(--line);border-radius:18px;padding:36px 20px;text-align:center}
+.empty svg{width:120px;height:80px;margin-bottom:10px}
+.hero{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:14px;align-items:center;margin-bottom:14px}
+.hero .av{width:72px;height:72px;border-radius:18px;font-size:26px}
+.hero h2{font-size:26px}
+.next{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:16px;display:flex;gap:14px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
+.next .big{font:700 22px Sora,sans-serif}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-bottom:14px;padding-bottom:2px}
+.tabs button{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:transparent;color:var(--mute);font-weight:600;font-size:14px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.panel{background:var(--s1);border:1px solid var(--line);border-radius:18px;padding:14px}
+.calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.calhead h3{font-size:18px;text-transform:capitalize}
+.grid7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.wd{font-size:12px;color:var(--mute);text-align:center;padding:4px 0}
+.day{aspect-ratio:1/1.05;border-radius:10px;border:1px solid transparent;background:var(--s2);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:6px 2px 7px;font-weight:600;font-size:14px}
+.day.blank{background:transparent;pointer-events:none}
+.day.now{border-color:var(--ink)}
+.day.nx{background:var(--dued);color:var(--due);border-color:var(--due)}
+.day.proj{box-shadow:inset 0 0 0 1px #5c5222}
+.day.overdue{background:var(--warnd);color:var(--warn)}
+.dots{display:flex;gap:3px;height:7px}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--mute)}
+.dots .feed{background:var(--acc)}.dots .refuse{background:var(--warn)}.dots .shed{background:var(--blue)}.dots .weight{background:var(--ink)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:12px;font-size:13px;color:var(--mute)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
+.rows{display:grid}
+.row{display:grid;grid-template-columns:86px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .d{font-size:13px;color:var(--mute);white-space:nowrap}
+.row .x{width:36px;height:36px;border-radius:10px;border:0;background:transparent;color:var(--mute)}
+.tag{font-weight:700}
+.tag.feed{color:var(--acc)}.tag.refuse{color:var(--warn)}.tag.shed{color:var(--blue)}
+.fig{position:relative;height:220px;margin:4px 0 10px}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.stat{display:flex;gap:18px;flex-wrap:wrap;margin-bottom:6px}
+.stat div{font-size:13px;color:var(--mute)}.stat b{display:block;font:700 22px Sora,sans-serif;color:var(--ink);white-space:nowrap}
+dl.care{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr);gap:0;margin:0}
+dl.care dt,dl.care dd{padding:10px 0;border-top:1px solid var(--line);margin:0}
+dl.care dt{color:var(--mute);font-size:14px;padding-right:10px}
+dl.care dt:first-of-type,dl.care dd:first-of-type{border-top:0}
+.temps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:4px 0 14px}
+.temps div{border-radius:14px;padding:12px;background:var(--s2)}
+.temps .h{background:linear-gradient(160deg,#3b1d12,#1f1410)}.temps .c{background:linear-gradient(160deg,#10283a,#0f1820)}
+.temps small{display:block;color:var(--mute);font-size:12px}.temps b{font:700 18px Sora,sans-serif;white-space:nowrap}
+ul.ess{margin:0;padding-left:18px}
+.fab{position:fixed;right:max(4vw,16px);bottom:max(20px,env(safe-area-inset-bottom));width:60px;height:60px;border-radius:18px;border:0;background:var(--acc);color:#06140a;display:grid;place-items:center;box-shadow:0 10px 30px #0009}
+.fab svg{width:26px;height:26px}
+#ov{position:fixed;inset:0;background:#000b;display:none;align-items:flex-end;justify-content:center;z-index:10}
+#ov.on{display:flex}
+#sheet{background:var(--s1);border:1px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;width:100%;max-width:640px;max-height:92vh;overflow:auto;padding:18px max(4vw,16px) calc(28px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:.4}}
+@media(prefers-reduced-motion:reduce){#sheet{animation:none}}
+@media(min-width:700px){#ov{align-items:center}#sheet{border-radius:22px;border-bottom:1px solid var(--line)}}
+#sheet h3{font-size:20px;margin-bottom:14px}
+.f{display:grid;gap:6px;margin-bottom:12px}
+.f label{font-size:14px;color:var(--mute);font-weight:600}
+.f input,.f select,.f textarea{width:100%;min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:10px 12px;font-size:16px}
+.f textarea{min-height:80px;resize:vertical}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.seg button{min-height:46px;border-radius:12px;border:1px solid var(--line);background:var(--bg);font-weight:700}
+.seg button[aria-pressed=true].y{background:var(--accd);color:var(--acc);border-color:var(--acc)}
+.seg button[aria-pressed=true].n{background:var(--warnd);color:var(--warn);border-color:var(--warn)}
+.acts{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}.acts .btn{flex:1}
+.quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px}
+.sync{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute)}
+.sync i{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.sync.on i{background:var(--acc)}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;font-size:14px;display:none;z-index:20;max-width:90vw;text-align:center}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+@media(max-width:420px){.card{grid-template-columns:48px minmax(0,1fr) auto;gap:10px}.av{width:48px;height:48px}.hero{grid-template-columns:60px minmax(0,1fr) auto}.hero .av{width:60px;height:60px}.hero h2{font-size:22px}.temps b{font-size:16px}.row{grid-template-columns:72px minmax(0,1fr) auto}dl.care{grid-template-columns:minmax(0,6.5em) minmax(0,1fr)}dl.care dt{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<button class="fab" id="fab" aria-label="Adicionar animal"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+<div id="ov"><div id="sheet" role="dialog" aria-modal="true"></div></div>
+<div id="toast"></div>
+<input type="file" id="imp" accept=".json,application/json" hidden>
+<script>
+{
+const CATS={cobra:'Cobras',lagarto:'Lagartos e geckos',quelonio:'Quelónios',anfibio:'Anfíbios',aracnideo:'Aracnídeos e escorpiões',inseto:'Insetos e outros invertebrados',outro:'Outro'};
+const FOODS=['Rato pinky (1–3 g)','Rato fuzzy (3–6 g)','Rato hopper (6–10 g)','Rato adulto (20–30 g)','Rato adulto +30 g','Rata pinky (5–8 g)','Rata fuzzy (10–15 g)','Rata weaner (25–40 g)','Rata pequena (50–80 g)','Rata média (80–150 g)','Rata grande (150–250 g)','Pinto','Codorniz','Grilos','Baratas dubia','Tenébrios','Superworm','Gafanhotos','Larvas BSFL','Minhocas','Papa comercial','Vegetais / ervas','Pellets','Outro'];
+const SP=[
+{id:'pregius',cat:'cobra',n:'Píton-real (Ball python)',sci:'Python regius',fd:'Rato adulto (20–30 g)',iv:7,m:['Normal','Pied','Banana','Pastel','Clown','Mojave','Albino','Cinnamon','Fire','Lesser','Enchi','Yellow Belly','Spider (associado a wobble neurológico)'],diet:'Ratos ou ratas descongelados. Presa com cerca de 10% do peso da cobra e não mais larga do que a parte mais grossa do corpo.',freq:'Crias: a cada 5–7 dias · Juvenis: 7–10 dias · Adultos: 10–14 dias (machos adultos até 14–21). Jejuns no inverno são normais em adultos — vigia o peso.',hot:'31–33 °C',cool:'25–27 °C',night:'≥ 22 °C',hum:'55–60% (65–75% durante a muda)',size:'Adulto: mínimo 120 × 60 × 60 cm',ess:['Dois esconderijos: um na zona quente e outro na fria','Esconderijo húmido (musgo húmido) sobretudo na muda','Aquecimento sempre ligado a termóstato','Taça de água grande, onde caiba a cobra'],note:'Espécie tímida: esconderijos justos dão segurança e ajudam a que coma.'},
+{id:'corn',cat:'cobra',n:'Cobra-do-milho',sci:'Pantherophis guttatus',fd:'Rato adulto (20–30 g)',iv:7,m:['Normal','Amelanistic','Anerythristic','Snow','Bloodred','Lavender','Palmetto','Motley','Stripe','Caramel','Hypo'],diet:'Ratos descongelados, do tamanho da parte mais grossa do corpo.',freq:'Crias: a cada 5–7 dias · Juvenis: 7–10 dias · Adultos: 10–14 dias.',hot:'29–31 °C',cool:'22–25 °C',night:'20–22 °C',hum:'40–60%',size:'Adulto: mínimo 120 × 60 × 60 cm',ess:['Esconderijo quente e frio','Esconderijo húmido na muda','Substrato para escavar (aspen, cânhamo)','Tampa bem fechada — são exímias a fugir'],note:'Muito ativa e resistente; boa primeira cobra.'},
+{id:'king',cat:'cobra',n:'Cobra-real-da-Califórnia',sci:'Lampropeltis californiae',fd:'Rato adulto (20–30 g)',iv:7,m:['Banded','Striped','Albino','Banana','Aberrant','High White','Lavender'],diet:'Ratos descongelados. Ofiófaga: come outras cobras.',freq:'Crias: a cada 5–7 dias · Adultos: 10–14 dias.',hot:'29–32 °C',cool:'22–25 °C',night:'20–22 °C',hum:'40–60%',size:'Adulto: mínimo 120 × 60 × 60 cm',ess:['Manter sempre sozinha (canibal)','Esconderijo quente e frio','Esconderijo húmido na muda'],note:'Resposta alimentar forte — usa pinça.'},
+{id:'boa',cat:'cobra',n:'Jiboia (Boa imperator)',sci:'Boa imperator',fd:'Rata pequena (50–80 g)',iv:10,m:['Normal','Hypo','Anery','Albino','Sharp','Leopard','Jungle','Motley','Arabesque'],diet:'Ratas descongeladas (e coelho em adultos grandes). Presa até 10–15% do peso.',freq:'Juvenis: a cada 7–10 dias · Adultos: 14–28 dias. Cuidado com obesidade.',hot:'31–33 °C',cool:'25–27 °C',night:'≥ 22 °C',hum:'60–70%',size:'Adulto: mínimo 180 × 60 × 60 cm (ideal 180 × 90 × 90)',ess:['Esconderijos grandes quente e frio','Ramos firmes para trepar','Taça de água grande','Termóstato e proteção na fonte de calor'],note:'Pode passar de 2 m: planeia o terrário de adulto desde cedo.'},
+{id:'hognose',cat:'cobra',n:'Hognose ocidental',sci:'Heterodon nasicus',fd:'Rato fuzzy (3–6 g)',iv:6,m:['Normal','Albino','Anaconda','Arctic','Toffeebelly','Lavender','Axanthic','Superconda'],diet:'Ratos pequenos descongelados (às vezes com cheiro a anfíbio para começar).',freq:'Juvenis: a cada 5–7 dias · Adultos: 7–10 dias.',hot:'30–32 °C',cool:'22–26 °C',night:'20–22 °C',hum:'30–50%',size:'Adulto: 90 × 45 × 45 cm',ess:['Substrato fundo para escavar (10 cm+)','Esconderijo quente e frio','Taça de água pequena'],note:'Veneno traseiro fraco; uma mordida prolongada pode causar inchaço local.'},
+{id:'carpet',cat:'cobra',n:'Píton-tapete',sci:'Morelia spilota',fd:'Rata pequena (50–80 g)',iv:10,m:['Jungle','Coastal','Diamond','Jaguar','Zebra','Granite','Albino'],diet:'Ratos e ratas descongelados.',freq:'Juvenis: a cada 7–10 dias · Adultos: 14–21 dias.',hot:'32–34 °C',cool:'24–26 °C',night:'≥ 20 °C',hum:'50–60%',size:'Adulto: 150 × 60 × 90 cm (altura importa)',ess:['Ramos e plataformas para trepar','Ponto de calor em cima, com proteção','Esconderijo alto e baixo'],note:'Semi-arborícola: aproveita a altura do terrário.'},
+{id:'leo',cat:'lagarto',n:'Gecko-leopardo',sci:'Eublepharis macularius',fd:'Grilos',iv:3,m:['Normal','Tremper Albino','Bell Albino','Rainwater','Mack Snow','Tangerine','Blizzard','Eclipse','Raptor','Black Night','Murphy Patternless'],diet:'Insetos vivos (grilos, baratas dubia, tenébrios), polvilhados com cálcio; vitaminas 1–2 vezes por semana.',freq:'Juvenis: diariamente · Adultos: a cada 2–3 dias.',hot:'30–33 °C (piso)',cool:'22–26 °C',night:'20–22 °C',hum:'30–40%',size:'Adulto: mínimo 90 × 45 × 45 cm',ess:['Esconderijo húmido obrigatório (muda)','Esconderijo quente e frio','Taça de cálcio puro','UVB baixo recomendado (5–6%)'],note:'Não usar areia solta em juvenis.'},
+{id:'crested',cat:'lagarto',n:'Gecko-de-crista',sci:'Correlophus ciliatus',fd:'Papa comercial',iv:2,m:['Harlequin','Dalmatian','Pinstripe','Flame','Lilly White','Tiger','Brindle','Extreme Harlequin'],diet:'Papa comercial em pó (Pangea, Repashy) e insetos polvilhados ocasionalmente.',freq:'Papa fresca a cada 2–3 dias · Insetos 1 vez por semana.',hot:'24–26 °C (máx. 28 °C)',cool:'22–24 °C',night:'18–22 °C',hum:'50–60% de dia, 80–100% após borrifar à noite',size:'Adulto: 45 × 45 × 90 cm (vertical)',ess:['Muitas plantas e ramos para trepar','Borrifar 1–2 vezes por dia, deixando secar','Acima de 28 °C é perigoso','UVB baixo opcional'],note:'Não regenera a cauda se a perder.'},
+{id:'beardie',cat:'lagarto',n:'Dragão-barbudo',sci:'Pogona vitticeps',fd:'Baratas dubia',iv:1,m:['Normal','Hypo','Translucent','Leatherback','Silkback','Citrus','Red','Zero','Witblits','Dunner'],diet:'Juvenis: 70–80% insetos. Adultos: 70–80% vegetais (couve-galega, rúcula, dente-de-leão, abóbora) e insetos polvilhados com cálcio.',freq:'Vegetais frescos todos os dias · Insetos: juvenis diariamente, adultos 2–3 vezes por semana.',hot:'38–42 °C (basking)',cool:'25–28 °C',night:'18–22 °C',hum:'30–40%',size:'Adulto: mínimo 120 × 60 × 60 cm',ess:['UVB T5 10–12% obrigatório (trocar de 12 em 12 meses)','Pedra ou ramo de basking','Esconderijo na zona fria','Termóstato no aquecimento'],note:'Evitar espinafre e alface iceberg como base.'},
+{id:'bts',cat:'lagarto',n:'Escinco-de-língua-azul',sci:'Tiliqua spp.',fd:'Vegetais / ervas',iv:3,m:['Norte (Tiliqua scincoides intermedia)','Oriental','Indonésio','Hypo','Albino'],diet:'Omnívoro: cerca de 50% vegetais, 40% proteína (insetos, caracóis, ração húmida de qualidade) e 10% fruta.',freq:'Juvenis: diariamente · Adultos: 2–3 vezes por semana.',hot:'35–38 °C',cool:'24–27 °C',night:'20–22 °C',hum:'40–60% (indonésios mais alta)',size:'Adulto: mínimo 120 × 60 × 60 cm',ess:['UVB recomendado','Substrato para escavar','Esconderijo quente e frio'],note:'Tendência para obesidade — controla a proteína.'},
+{id:'veiled',cat:'lagarto',n:'Camaleão-velado',sci:'Chamaeleo calyptratus',fd:'Grilos',iv:1,m:['Normal','Translucent','Piebald'],diet:'Insetos vivos variados, polvilhados com cálcio.',freq:'Juvenis: diariamente · Adultos: dia sim, dia não.',hot:'32–35 °C (machos), 29–32 °C (fêmeas)',cool:'24–27 °C',night:'18–22 °C',hum:'50–70%, com nebulização',size:'Adulto: rede ventilada 60 × 60 × 120 cm',ess:['UVB T5 obrigatório','Gotejador — não bebem de taças','Muitas plantas vivas','Boa ventilação'],note:'Sensível ao stress: manusear pouco.'},
+{id:'hermann',cat:'quelonio',n:'Tartaruga-de-Hermann',sci:'Testudo hermanni',fd:'Vegetais / ervas',iv:1,m:['T. h. hermanni','T. h. boettgeri'],diet:'Herbívora: ervas silvestres (dente-de-leão, tanchagem, trevo), flores comestíveis; fruta raramente; osso de choco para cálcio.',freq:'Diariamente na época ativa. Hibernação no inverno (só com animal saudável e pesado).',hot:'32–35 °C (basking)',cool:'22–27 °C',night:'≥ 15 °C',hum:'40–60%',size:'Exterior sempre que possível · Interior: mesa de 120 × 60 cm no mínimo',ess:['UVB forte ou sol direto','Exige documentação CITES','Esconderijo e substrato para enterrar'],note:'Pesar antes e depois da hibernação.'},
+{id:'axolotl',cat:'anfibio',n:'Axolote',sci:'Ambystoma mexicanum',fd:'Minhocas',iv:3,m:['Leucístico','Selvagem','Albino dourado','Melanoide','GFP','Copper'],diet:'Minhocas, pellets afundantes para axolotes, ocasionalmente larvas de mosquito.',freq:'Juvenis: diariamente · Adultos: a cada 2–3 dias.',hot:'Água 16–20 °C',cool:'Nunca acima de 24 °C',night:'—',hum:'Aquático',size:'Aquário de 75 L+ (90 × 40 cm de base)',ess:['Sem aquecedor; ventoinha se aquecer','Sem cascalho (risco de ingestão) — vazio ou areia fina','Filtro de corrente fraca','Água desclorada e ciclada'],note:'Não manusear: pele muito sensível.'},
+{id:'pacman',cat:'anfibio',n:'Sapo-pacman',sci:'Ceratophrys cranwelli',fd:'Minhocas',iv:3,m:['Normal','Albino','Verde','Strawberry'],diet:'Minhocas, grilos e baratas polvilhados.',freq:'Juvenis: a cada 2–3 dias · Adultos: 1–2 vezes por semana.',hot:'26–28 °C',cool:'24 °C',night:'22–24 °C',hum:'60–80%',size:'Adulto: 45 × 45 × 30 cm',ess:['Substrato húmido para enterrar (fibra de coco)','Taça de água rasa desclorada','Manter sozinho'],note:'Tendência para comer demais.'},
+{id:'grosea',cat:'aracnideo',n:'Tarântula-rosa-chilena',sci:'Grammostola rosea',fd:'Grilos',iv:10,m:['Normal','Red phase'],diet:'Grilos, baratas, gafanhotos. Presa até ao tamanho do corpo (opistossoma).',freq:'Juvenis: 1–2 vezes por semana · Adultos: a cada 1–2 semanas. Jejuns longos são normais.',hot:'Temperatura ambiente 20–26 °C',cool:'—',night:'≥ 18 °C',hum:'50–60% + prato de água',size:'Largura 3× a envergadura das patas; altura baixa para evitar quedas',ess:['Substrato seco com 8–10 cm','Esconderijo (casca de cortiça)','Não alimentar na pré-muda nem até 7–10 dias após a muda','Retirar presas não comidas em 24 h'],note:'Muito longeva: fêmeas vivem 20+ anos.'},
+{id:'bhamorii',cat:'aracnideo',n:'Tarântula-de-joelhos-vermelhos',sci:'Brachypelma hamorii',fd:'Grilos',iv:10,m:['Normal'],diet:'Grilos, baratas dubia, gafanhotos.',freq:'Juvenis: 1–2 vezes por semana · Adultos: a cada 1–2 semanas.',hot:'22–27 °C',cool:'—',night:'≥ 18 °C',hum:'55–65% + prato de água',size:'Largura 3× a envergadura; altura baixa',ess:['Substrato 10 cm, ligeiramente húmido num canto','Esconderijo','Sem alimentar à volta da muda','Exige documentação CITES'],note:'Liberta pelos urticantes quando incomodada.'},
+{id:'pandinus',cat:'aracnideo',n:'Escorpião-imperador',sci:'Pandinus imperator',fd:'Grilos',iv:5,m:['Normal'],diet:'Grilos, baratas, tenébrios.',freq:'Juvenis: 2–3 vezes por semana · Adultos: 1–2 vezes por semana.',hot:'26–30 °C',cool:'24 °C',night:'22–24 °C',hum:'70–80%',size:'45 × 30 × 30 cm (adulto)',ess:['Substrato húmido e fundo para escavar','Esconderijos','Prato de água raso','Exige documentação CITES'],note:'Fluorescente sob luz UV.'},
+{id:'caribena',cat:'aracnideo',n:'Tarântula-arborícola-das-Antilhas',sci:'Caribena versicolor',fd:'Grilos',iv:7,m:['Normal'],diet:'Grilos e baratas pequenos.',freq:'Juvenis: 1–2 vezes por semana · Adultos: a cada 7–10 dias.',hot:'24–28 °C',cool:'—',night:'≥ 20 °C',hum:'65–75% com muita ventilação',size:'Vertical: 30 × 30 × 45 cm (adulto)',ess:['Ventilação cruzada essencial','Casca de cortiça vertical','Prato de água'],note:'Mais sensível a ar parado do que a falta de humidade.'},
+{id:'stick',cat:'inseto',n:'Bicho-pau-gigante',sci:'Extatosoma tiaratum',fd:'Vegetais / ervas',iv:2,m:['Normal'],diet:'Folhas de silva, carvalho, eucalipto ou roseira, frescas e sem pesticidas.',freq:'Trocar as folhas a cada 2–3 dias.',hot:'22–26 °C',cool:'—',night:'≥ 18 °C',hum:'60–70%, borrifar ligeiramente',size:'Vertical: 45 × 45 × 60 cm (altura ≥ 3× o comprimento)',ess:['Altura suficiente para a muda','Ramos frescos em recipiente fechado (evitar afogamentos)','Boa ventilação'],note:'Pode reproduzir-se por partenogénese.'},
+{id:'outro',cat:'outro',n:'Outra espécie',sci:'',fd:'Outro',iv:7,m:[],diet:'',freq:'',hot:'',cool:'',night:'',hum:'',size:'',ess:[],note:'Usa as notas do animal para guardar os cuidados desta espécie.'}
+];
+const spById=id=>SP.find(s=>s.id===id)||SP[SP.length-1];
+const EV={feed:'Comeu',refuse:'Recusou',shed:'Muda',weight:'Pesagem',clean:'Limpeza',note:'Nota'};
+const WD=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const MO=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const today=()=>ymd(new Date());
+const parse=s=>{const p=String(s).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])};
+const addD=(s,n)=>{const d=parse(s);d.setDate(d.getDate()+Number(n));return ymd(d)};
+const diff=(a,b)=>Math.round((parse(b)-parse(a))/864e5);
+const fmt=s=>{const d=parse(s);return WD[d.getDay()]+', '+d.getDate()+' '+MO[d.getMonth()].slice(0,3)};
+const fmtS=s=>{const d=parse(s);return d.getDate()+' '+MO[d.getMonth()].slice(0,3)+(d.getFullYear()!==new Date().getFullYear()?' '+String(d.getFullYear()).slice(2):'')};
+const nid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const plural=(n,a,b)=>n===1?a:b;
+
+let animals={};
+const st={view:'home',aid:null,tab:'cal',month:null};
+const LS='terrario.v1';
+try{animals=JSON.parse(localStorage.getItem(LS)||'{}')||{}}catch(e){animals={}}
+const saveLocal=()=>{try{localStorage.setItem(LS,JSON.stringify(animals))}catch(e){}};
+function toast(t){const el=$('#toast');el.textContent=t;el.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.display='none',2600)}
+function persist(a){animals[a.id]=a;saveLocal();render()}
+function removeA(id){delete animals[id];saveLocal()}
+
+let cfg={cal:'ics',hour:'09:00',clientId:''};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('terrario.cfg')||'{}'))}catch(e){}
+if(['ics','google','off'].indexOf(cfg.cal)<0)cfg.cal='ics';
+let calMsg='';
+function saveCfg(){try{localStorage.setItem('terrario.cfg',JSON.stringify(cfg))}catch(e){}}
+const TZ=Intl.DateTimeFormat().resolvedOptions().timeZone||'Europe/Lisbon';
+function localAt(ds,hm,plus){const p=String(hm||'09:00').split(':').map(Number),d=parse(ds);d.setHours(p[0]||0,(p[1]||0)+(plus||0),0,0);return ymd(d)+'T'+pad(d.getHours())+':'+pad(d.getMinutes())+':00'}
+function evText(a){const sp=a.sp==='outro'&&a.spName?a.spName:spById(a.sp).n.replace(/\s*\(.*\)/,''),f=a.food||{};return{title:'Alimentar '+a.name+' ('+sp+')',desc:'Comida: '+[f.type,f.size,f.qty>1?'× '+f.qty:''].filter(Boolean).join(' ')+'. Confirma a refeição na app Terrário.'}}
+function reminderDay(a){const n=nextInfo(a);if(!n)return'';return n.nx<today()?today():n.nx}
+/* ficheiros */
+function downloadFile(name,text,type){const b=new Blob([text],{type}),u=URL.createObjectURL(b),l=document.createElement('a');l.href=u;l.download=name;document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),5000)}
+function icsFor(a,day){
+  const t=evText(a),c=s=>String(s).replace(/\\/g,'\\\\').replace(/;/g,'\;').replace(/,/g,'\\,').replace(/\n/g,'\\n');
+  const dt=s=>s.replace(/[-:]/g,''),now=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
+  return['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Terrario//PT','CALSCALE:GREGORIAN','METHOD:PUBLISH','BEGIN:VEVENT','UID:'+a.id+'-'+day+'@terrario','DTSTAMP:'+now,'DTSTART:'+dt(localAt(day,cfg.hour,0)),'DTEND:'+dt(localAt(day,cfg.hour,15)),'SUMMARY:'+c(t.title),'DESCRIPTION:'+c(t.desc),'TRANSP:TRANSPARENT','BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+c(t.title),'TRIGGER:PT0S','END:VALARM','END:VEVENT','END:VCALENDAR',''].join('\r\n');
+}
+function addToCalendar(a){const day=reminderDay(a);if(!day){toast('Ainda não há próxima refeição');return}const slug=(a.name||'animal').normalize('NFD').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase()||'animal';downloadFile('alimentar-'+slug+'-'+day+'.ics',icsFor(a,day),'text/calendar');closeSheet()}
+/* Google Calendar (OAuth no próprio telemóvel) */
+let gTok=null,gExp=0,tc=null,gLoad=null,tcWait=null;
+function loadGis(){if(window.google&&google.accounts&&google.accounts.oauth2)return Promise.resolve();if(gLoad)return gLoad;gLoad=new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://accounts.google.com/gsi/client';s.async=true;s.onload=()=>res();s.onerror=()=>{gLoad=null;rej({code:'nogis'})};document.head.appendChild(s)});return gLoad}
+function initTc(){
+  if(tc)return tc;if(!cfg.clientId)return null;if(!(window.google&&google.accounts&&google.accounts.oauth2))return null;
+  tc=google.accounts.oauth2.initTokenClient({client_id:cfg.clientId,scope:'https://www.googleapis.com/auth/calendar.events',callback:r=>{const w=tcWait;tcWait=null;if(!w)return;if(r&&r.access_token){gTok=r.access_token;gExp=Date.now()+(Number(r.expires_in)||3600)*1000;w.ok(gTok)}else w.err({code:'denied',message:r&&(r.error_description||r.error)})},error_callback:e=>{const w=tcWait;tcWait=null;if(w)w.err({code:'popup',message:e&&e.type})}});
+  return tc;
+}
+/* chamar dentro do clique, antes de qualquer await, para a janela da Google não ser bloqueada */
+function needToken(){
+  if(gTok&&gExp>Date.now()+60000)return Promise.resolve(gTok);
+  if(!cfg.clientId)return Promise.reject({code:'noclient'});
+  const c=initTc();if(!c)return Promise.reject({code:'nogis'});
+  const p=new Promise((ok,err)=>{tcWait={ok,err}});c.requestAccessToken({prompt:''});return p;
+}
+function tokFor(){if(cfg.cal!=='google')return null;const p=needToken();p.catch(()=>{});return p}
+async function gcal(method,path,body,tokP){
+  const t=await tokP;let r;
+  try{r=await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events'+path,{method,headers:body?{Authorization:'Bearer '+t,'Content-Type':'application/json'}:{Authorization:'Bearer '+t},body:body?JSON.stringify(body):undefined})}catch(e){throw{code:'offline'}}
+  if(method==='DELETE'&&(r.status===404||r.status===410))return null;
+  if(r.status===401){gTok=null;throw{code:'auth'}}
+  if(!r.ok){let m='';try{m=(await r.json()).error.message}catch(e){}throw{code:'http',message:r.status+(m?' · '+m:'')}}
+  return method==='DELETE'?null:r.json();
+}
+const CALERR={noclient:'Falta o Client ID da Google nas definições.',nogis:'Não foi possível carregar o início de sessão da Google. Estás sem internet?',denied:'A Google não deu acesso ao calendário. Tenta de novo e aceita o pedido.',popup:'A janela da Google foi fechada ou bloqueada. Tenta de novo.',auth:'A sessão da Google expirou. Tenta de novo.',offline:'Sem internet: o lembrete não foi criado.'};
+function calErr(e){const c=e&&e.code;calMsg=CALERR[c]||(c==='http'?'O Google Calendar recusou ('+String(e.message||'').slice(0,140)+').':'Não foi possível criar o lembrete no Google Calendar.');toast(calMsg);const el=$('#calst');if(el)el.textContent=calMsg}
+let calBusy=Promise.resolve();
+function syncCal(id,tokP,force){if(cfg.cal!=='google'||!tokP)return Promise.resolve(true);calBusy=calBusy.then(()=>syncOne(id,tokP,force));return calBusy}
+async function syncOne(id,tokP,force){
+  const a=animals[id];if(!a)return true;const n=nextInfo(a),nx=n?n.nx:'';
+  if(!force&&(a.calDate||'')===nx&&(a.calEventId||!nx))return true;
+  try{
+    if(a.calEventId){try{await gcal('DELETE','/'+encodeURIComponent(a.calEventId),null,tokP)}catch(e){if(e.code!=='http')throw e}}
+    const day=reminderDay(a);let nid2='';
+    if(day){const t=evText(a);const r=await gcal('POST','?sendUpdates=none',{summary:t.title,description:t.desc,start:{dateTime:localAt(day,cfg.hour,0),timeZone:TZ},end:{dateTime:localAt(day,cfg.hour,15),timeZone:TZ},reminders:{useDefault:false,overrides:[{method:'popup',minutes:0}]},transparency:'transparent',colorId:'10'},tokP);nid2=r&&r.id||''}
+    const cur=animals[id];if(cur){const c=structuredClone(cur);c.calEventId=nid2;c.calDate=nx;persist(c)}
+    calMsg=day?'Último lembrete: '+a.name+' · '+fmt(day)+' às '+cfg.hour:'';const el=$('#calst');if(el)el.textContent=calMsg;
+    if(day&&!force)toast('Lembrete no Google Calendar: '+fmtS(day)+' às '+cfg.hour);
+    return true;
+  }catch(e){calErr(e);return false}
+}
+async function syncAll(tokP){const ids=Object.keys(animals);let ok=0;for(const id of ids){if(await syncCal(id,tokP,true))ok++;else break}if(ok===ids.length)toast(ids.length?'Lembretes criados para '+ok+' '+plural(ok,'animal','animais'):'Ligado ao Google Calendar')}
+function delCal(a,tokP){if(!tokP||!a.calEventId)return;gcal('DELETE','/'+encodeURIComponent(a.calEventId),null,tokP).catch(()=>{})}
+function afterFeed(a,o){
+  const n=nextInfo(a),what=o==='feed'?'Refeição registada':'Recusa registada';
+  if(cfg.cal!=='ics'){toast(what+' · próxima: '+fmtS(n.nx));return}
+  const day=reminderDay(a);
+  openSheet('<h3>'+what+'</h3><p class="muted" style="margin-top:-6px">Próxima refeição de '+esc(a.name)+': <b style="color:var(--ink)">'+esc(fmt(n.nx))+'</b>'+(day!==n.nx?' (em atraso — lembrete para hoje)':'')+' às '+esc(cfg.hour)+'.</p><div class="acts"><button class="btn pri" data-act="ics" data-id="'+esc(a.id)+'">Adicionar lembrete ao calendário</button></div><div class="acts"><button class="btn" data-act="close">Agora não</button></div>');
+}
+
+function nextInfo(a){
+  const evs=(a.events||[]).filter(e=>e.t==='feed'||e.t==='refuse').sort((x,y)=>y.d.localeCompare(x.d));
+  if(!evs.length)return null;
+  const last=evs[0],gap=last.t==='refuse'?(Number(last.retry)||a.iv):a.iv;
+  const nx=addD(last.d,gap);return{last,nx,days:diff(today(),nx)};
+}
+function status(a){
+  const n=nextInfo(a);
+  if(!n)return{c:'',t:'Sem refeições registadas',n};
+  if(n.days<0)return{c:'late',t:'Atrasado '+(-n.days)+' '+plural(-n.days,'dia','dias'),n};
+  if(n.days===0)return{c:'due',t:'Alimentar hoje',n};
+  if(n.days===1)return{c:'ok',t:'Amanhã',n};
+  return{c:'ok',t:'Daqui a '+n.days+' dias',n};
+}
+const lastW=a=>(a.events||[]).filter(e=>e.t==='weight').sort((x,y)=>y.d.localeCompare(x.d))[0];
+const avatar=a=>a.photo&&/^data:image\//.test(a.photo)?'<img alt="" src="'+esc(a.photo)+'">':esc((a.name||'?').trim().charAt(0).toUpperCase());
+const subOf=a=>{const s=spById(a.sp);return esc((a.sp==='outro'&&a.spName?a.spName:s.n)+(a.morph?' · '+a.morph:''))};
+
+function render(){
+  const app=$('#app');
+  if(st.view==='animal'&&animals[st.aid]){app.innerHTML=animalView(animals[st.aid]);drawChart();$('#fab').style.display='none';return}
+  st.view='home';$('#fab').style.display='grid';
+  const list=Object.values(animals).sort((x,y)=>{const a=nextInfo(x),b=nextInfo(y);return (a?a.days:999)-(b?b.days:999)||(x.name||'').localeCompare(y.name||'')});
+  const due=list.filter(a=>{const n=nextInfo(a);return n&&n.days<=0}).length;
+  const sync='<span class="sync on"><i></i>Guardado neste telemóvel</span>';
+  let h='<header class="top"><h1>Terrário</h1><button class="ib" data-act="settings" aria-label="Definições e cópia de segurança"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></header>';
+  if(!list.length){
+    h+='<div class="empty"><svg viewBox="0 0 120 80" fill="none"><path d="M8 58c14-22 30 8 46-10s28-24 42-8 10 26-6 24" stroke="#7fdc8f" stroke-width="7" stroke-linecap="round"/><circle cx="94" cy="62" r="2.6" fill="#090b0a"/></svg><h2 style="font-size:22px;margin-bottom:8px">Adiciona o teu primeiro animal</h2><p class="muted" style="margin:0 0 18px">Cobras, lagartos, aracnídeos, anfíbios… Cada um fica com o seu calendário de refeições, pesos e mudas.</p><button class="btn pri" data-act="new">Adicionar animal</button><p class="note">'+sync+'</p></div>';
+  }else{
+    h+='<div class="today"><h2>Hoje, '+esc(fmt(today()))+'</h2><span class="muted small">'+(due?due+' '+plural(due,'animal para alimentar','animais para alimentar'):'Ninguém para alimentar hoje')+'</span></div><div class="cards">';
+    h+=list.map(a=>{const s=status(a),w=lastW(a);return '<div class="card" data-act="open" data-id="'+esc(a.id)+'" role="button" tabindex="0"><div class="av">'+avatar(a)+'</div><div><b>'+esc(a.name)+'</b><div class="sub">'+subOf(a)+(w?' · '+esc(w.g)+' g':'')+'</div><span class="pill '+s.c+'">'+esc(s.t)+(s.n&&s.n.days>1?' · '+esc(fmtS(s.n.nx)):'')+'</span></div><button class="feedq" data-act="feed" data-id="'+esc(a.id)+'">Alimentei</button></div>'}).join('');
+    h+='</div><p class="note">'+sync+'</p>';
+  }
+  app.innerHTML=h;
+}
+
+function animalView(a){
+  const s=status(a),sp=spById(a.sp);
+  if(!st.month){const d=new Date();st.month=[d.getFullYear(),d.getMonth()]}
+  let h='<header class="top"><button class="ib" data-act="home" aria-label="Voltar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button><span style="flex:1"></span><button class="btn" data-act="edit">Editar</button></header>';
+  h+='<div class="hero"><div class="av">'+avatar(a)+'</div><div><h2>'+esc(a.name)+'</h2><div class="muted small">'+subOf(a)+(a.sex&&a.sex!=='Desconhecido'?' · '+esc(a.sex):'')+'</div><div class="muted small">Come de '+esc(a.iv)+' em '+esc(a.iv)+' dias'+(a.food&&a.food.type?' · '+esc(a.food.type)+(a.food.size?' '+esc(a.food.size):''):'')+'</div></div><span></span></div>';
+  h+='<div class="next"><div><div class="muted small">Próxima refeição</div><div class="big">'+(s.n?esc(fmt(s.n.nx)):'—')+'</div><span class="pill '+s.c+'">'+esc(s.t)+'</span>'+(cfg.cal==='google'&&s.n&&a.calEventId&&a.calDate===s.n.nx?'<div class="small" style="margin-top:6px;color:var(--acc)">Lembrete no Google Calendar marcado</div>':'')+(s.n?'<div class="muted small" style="margin-top:6px">Última: '+esc(fmtS(s.n.last.d))+' · '+(s.n.last.t==='feed'?'comeu':'recusou')+'</div>':'')+'</div><div style="display:grid;gap:8px"><button class="btn pri" data-act="feed" data-id="'+esc(a.id)+'">Confirmar refeição</button>'+(cfg.cal==='ics'&&s.n?'<button class="btn" data-act="ics" data-id="'+esc(a.id)+'">Lembrete no calendário</button>':'')+'</div></div>';
+  const tabs=[['cal','Calendário'],['log','Registos'],['w','Peso'],['care','Cuidados']];
+  h+='<div class="tabs" role="tablist">'+tabs.map(t=>'<button role="tab" data-act="tab" data-t="'+t[0]+'" aria-selected="'+(st.tab===t[0])+'">'+t[1]+'</button>').join('')+'</div>';
+  h+='<div class="panel">'+(st.tab==='cal'?calView(a,s):st.tab==='log'?logView(a):st.tab==='w'?wView(a):careView(a,sp))+'</div>';
+  return h;
+}
+function calView(a,s){
+  const [y,m]=st.month,first=new Date(y,m,1),off=(first.getDay()+6)%7,dim=new Date(y,m+1,0).getDate(),t=today();
+  const by={};(a.events||[]).forEach(e=>{(by[e.d]=by[e.d]||[]).push(e.t)});
+  const nx=s.n&&s.n.nx;
+  let h='<div class="calhead"><button class="ib" data-act="mon" data-v="-1" aria-label="Mês anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 5l-7 7 7 7"/></svg></button><h3>'+MO[m]+' '+y+'</h3><button class="ib" data-act="mon" data-v="1" aria-label="Mês seguinte"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M9 5l7 7-7 7"/></svg></button></div><div class="grid7">';
+  h+=['seg','ter','qua','qui','sex','sáb','dom'].map(d=>'<div class="wd">'+d+'</div>').join('');
+  for(let i=0;i<off;i++)h+='<div class="day blank"></div>';
+  for(let d=1;d<=dim;d++){
+    const ds=y+'-'+pad(m+1)+'-'+pad(d);let c='';
+    if(nx&&ds===nx)c+=nx<t?' overdue':' nx';
+    else if(nx&&ds>nx&&ds>=t&&diff(nx,ds)%a.iv===0)c+=' proj';
+    if(ds===t)c+=' now';
+    if(nx&&nx<t&&ds===t)c+=' nx';
+    const dots=(by[ds]||[]).slice(0,3).map(k=>'<i class="'+k+'"></i>').join('');
+    h+='<button class="day'+c+'" data-act="day" data-d="'+ds+'" aria-label="'+esc(fmt(ds))+'"><span>'+d+'</span><span class="dots">'+dots+'</span></button>';
+  }
+  h+='</div><div class="legend"><span><i style="background:var(--acc)"></i>Comeu</span><span><i style="background:var(--warn)"></i>Recusou</span><span><i style="background:var(--blue)"></i>Muda</span><span><i style="background:var(--ink)"></i>Peso</span><span><i style="background:var(--due)"></i>Próxima refeição</span><span><i style="box-shadow:inset 0 0 0 1.5px #8a7a33"></i>Seguintes (previstas)</span></div><p class="note">Toca num dia para registar uma refeição, muda, peso ou nota nessa data.</p>';
+  return h;
+}
+function evLine(e){
+  if(e.t==='feed'||e.t==='refuse')return esc([e.food,e.size,e.qty>1?'× '+e.qty:''].filter(Boolean).join(' '))+(e.t==='refuse'&&e.retry?' · tentar de novo em '+esc(e.retry)+' dias':'')+(e.txt?' — '+esc(e.txt):'');
+  if(e.t==='weight')return esc(e.g)+' g'+(e.txt?' — '+esc(e.txt):'');
+  return esc(e.txt||'');
+}
+function logView(a){
+  const evs=(a.events||[]).slice().sort((x,y)=>y.d.localeCompare(x.d));
+  let h='<div class="quick" style="margin:0 0 12px">'+['feed','shed','weight','clean','note'].map(k=>'<button class="btn" data-act="add" data-k="'+k+'" data-d="'+today()+'">+ '+(k==='feed'?'Refeição':EV[k])+'</button>').join('')+'</div>';
+  if(!evs.length)return h+'<p class="muted">Ainda sem registos.</p>';
+  return h+'<div class="rows">'+evs.map(e=>'<div class="row"><span class="d">'+esc(fmtS(e.d))+'</span><div><span class="tag '+e.t+'">'+EV[e.t]+'</span> <span class="muted small">'+evLine(e)+'</span></div><button class="x" data-act="delev" data-eid="'+esc(e.id)+'" aria-label="Apagar registo">✕</button></div>').join('')+'</div>';
+}
+function wView(a){
+  const ws=(a.events||[]).filter(e=>e.t==='weight').sort((x,y)=>x.d.localeCompare(y.d));
+  let h='<div class="acts" style="margin:0 0 12px"><button class="btn pri" data-act="add" data-k="weight" data-d="'+today()+'">+ Nova pesagem</button></div>';
+  if(!ws.length)return h+'<p class="muted">Regista o peso (em gramas) para veres a evolução.</p>';
+  const l=ws[ws.length-1],p=ws[ws.length-2],ch=p?Math.round((l.g-p.g)/p.g*1000)/10:null;
+  h+='<div class="stat"><div>Atual<b>'+esc(l.g)+' g</b></div>'+(ch!==null?'<div>Desde a anterior<b style="color:'+(ch<0?'var(--warn)':'var(--acc)')+'">'+(ch>0?'+':'')+ch+'%</b></div>':'')+'<div>Pesagens<b>'+ws.length+'</b></div></div>';
+  if(ws.length>1)h+='<div class="fig" id="wfig"><svg id="wsvg"></svg></div>';
+  return h+'<div class="rows">'+ws.slice().reverse().map(e=>'<div class="row"><span class="d">'+esc(fmtS(e.d))+'</span><div><b>'+esc(e.g)+' g</b> <span class="muted small">'+esc(e.txt||'')+'</span></div><button class="x" data-act="delev" data-eid="'+esc(e.id)+'" aria-label="Apagar">✕</button></div>').join('')+'</div>';
+}
+let ro=null;
+function drawChart(){
+  const s=$('#wsvg');if(ro){ro.disconnect();ro=null}
+  if(!s)return;const a=animals[st.aid];
+  const ws=(a.events||[]).filter(e=>e.t==='weight').sort((x,y)=>x.d.localeCompare(y.d));
+  const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+    const xs=ws.map(e=>parse(e.d).getTime()),ys=ws.map(e=>Number(e.g));
+    const x0=Math.min(...xs),x1=Math.max(...xs)||x0+1,lo=Math.min(...ys),hi=Math.max(...ys),pd=(hi-lo)*.15||hi*.1||1;
+    const L=8,R=W-8,T=22,B=H-26;
+    const same=x1===x0,X=(v,i)=>L+(same?i/(ws.length-1):(v-x0)/(x1-x0))*(R-L),Y=v=>B-(v-(lo-pd))/((hi+pd)-(lo-pd))*(B-T);
+    const pts=ws.map((e,i)=>[X(xs[i],i),Y(ys[i])]);
+    const line=pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');
+    const area=line+' L'+pts[pts.length-1][0].toFixed(1)+' '+B+' L'+pts[0][0].toFixed(1)+' '+B+' Z';
+    let g='<defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fdc8f" stop-opacity=".35"/><stop offset="1" stop-color="#7fdc8f" stop-opacity="0"/></linearGradient></defs>';
+    g+='<line x1="'+L+'" x2="'+R+'" y1="'+B+'" y2="'+B+'" stroke="#2a332e"/><path d="'+area+'" fill="url(#wg)"/><path d="'+line+'" fill="none" stroke="#7fdc8f" stroke-width="2.5" stroke-linejoin="round"/>';
+    g+=pts.map(p=>'<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="3.5" fill="#090b0a" stroke="#7fdc8f" stroke-width="2"/>').join('');
+    g+='<text x="'+L+'" y="'+(H-6)+'" fill="#93a099" font-size="12">'+esc(fmtS(ws[0].d))+'</text><text x="'+R+'" y="'+(H-6)+'" fill="#93a099" font-size="12" text-anchor="end">'+esc(fmtS(ws[ws.length-1].d))+'</text>';
+    const mi=ys.indexOf(hi);g+='<text x="'+Math.min(Math.max(pts[mi][0],30),W-30).toFixed(1)+'" y="'+(pts[mi][1]-9).toFixed(1)+'" fill="#e9eeea" font-size="12" font-weight="700" text-anchor="middle">'+esc(hi)+' g</text>';
+    s.innerHTML=g};
+  ro=new ResizeObserver(draw);ro.observe(s);draw();
+}
+function careView(a,sp){
+  if(a.sp==='outro')return '<h3 style="font-size:18px;margin-bottom:8px">'+esc(a.spName||'Outra espécie')+'</h3><p class="muted">'+(a.notes?esc(a.notes):'Sem ficha de espécie. Guarda os cuidados nas notas do animal (Editar).')+'</p>';
+  let h='<h3 style="font-size:18px">'+esc(sp.n)+'</h3><div class="muted small" style="font-style:italic;margin-bottom:12px">'+esc(sp.sci)+(a.morph?' · morfo '+esc(a.morph):'')+'</div>';
+  h+='<div class="temps"><div class="h"><small>Zona quente</small><b>'+esc(sp.hot)+'</b></div><div class="c"><small>Zona fria</small><b>'+esc(sp.cool)+'</b></div><div><small>Noite</small><b>'+esc(sp.night)+'</b></div></div>';
+  h+='<dl class="care"><dt>Alimentação</dt><dd>'+esc(sp.diet)+'</dd><dt>Frequência</dt><dd>'+esc(sp.freq)+'</dd><dt>Humidade</dt><dd>'+esc(sp.hum)+'</dd><dt>Terrário</dt><dd>'+esc(sp.size)+'</dd><dt>Essencial</dt><dd><ul class="ess">'+sp.ess.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul></dd>'+(sp.note?'<dt>Nota</dt><dd>'+esc(sp.note)+'</dd>':'')+(a.notes?'<dt>As tuas notas</dt><dd>'+esc(a.notes)+'</dd>':'')+'</dl>';
+  h+='<p class="note">O morfo muda a cor e o padrão, não os cuidados. Valores de referência gerais: ajusta à idade e ao animal e confirma com um veterinário de exóticos.</p>';
+  return h;
+}
+
+/* ---------- sheets ---------- */
+function openSheet(h){$('#sheet').innerHTML=h;$('#ov').classList.add('on');const f=$('#sheet input:not([type=file]),#sheet select');if(f&&matchMedia('(min-width:700px)').matches)f.focus()}
+function closeSheet(){$('#ov').classList.remove('on');$('#sheet').innerHTML=''}
+const opts=(arr,sel)=>arr.map(o=>{const v=Array.isArray(o)?o[0]:o,t=Array.isArray(o)?o[1]:o;return '<option value="'+esc(v)+'"'+(v===sel?' selected':'')+'>'+esc(t)+'</option>'}).join('');
+
+function animalForm(a){
+  const isNew=!a;a=a||{cat:'cobra',sp:'pregius',iv:7,food:{type:spById('pregius').fd,size:'',qty:1},sex:'Desconhecido'};
+  const sp=spById(a.sp);
+  openSheet('<h3>'+(isNew?'Novo animal':'Editar '+esc(a.name))+'</h3><form id="af" data-id="'+esc(a.id||'')+'">'+
+  '<div class="f"><label for="f_name">Nome</label><input id="f_name" required maxlength="40" value="'+esc(a.name||'')+'" placeholder="Ex.: Nala"></div>'+
+  '<div class="two"><div class="f"><label for="f_cat">Grupo</label><select id="f_cat">'+opts(Object.entries(CATS),a.cat)+'</select></div><div class="f"><label for="f_sp">Espécie</label><select id="f_sp">'+spOpts(a.cat,a.sp)+'</select></div></div>'+
+  '<div class="f" id="f_spnw" style="display:'+(a.sp==='outro'?'grid':'none')+'"><label for="f_spn">Nome da espécie</label><input id="f_spn" value="'+esc(a.spName||'')+'" placeholder="Ex.: Uromastyx ornata"></div>'+
+  '<div class="two"><div class="f"><label for="f_morph">Morfo / variedade</label><input id="f_morph" list="morphs" value="'+esc(a.morph||'')+'" placeholder="Ex.: Pied"><datalist id="morphs">'+opts(sp.m)+'</datalist></div><div class="f"><label for="f_sex">Sexo</label><select id="f_sex">'+opts(['Desconhecido','Macho','Fêmea'],a.sex)+'</select></div></div>'+
+  '<div class="two"><div class="f"><label for="f_iv">Come de quantos em quantos dias</label><input id="f_iv" type="number" min="1" max="120" inputmode="numeric" required value="'+esc(a.iv)+'"></div><div class="f"><label for="f_born">Nascimento / chegada</label><input id="f_born" type="date" value="'+esc(a.born||'')+'"></div></div>'+
+  '<div class="f"><label for="f_food">Comida habitual</label><select id="f_food">'+opts(FOODS,(a.food||{}).type)+'</select></div>'+
+  '<div class="two"><div class="f"><label for="f_size">Tamanho / peso da presa</label><input id="f_size" value="'+esc((a.food||{}).size||'')+'" placeholder="Ex.: +30 g"></div><div class="f"><label for="f_qty">Quantidade</label><input id="f_qty" type="number" min="1" max="50" inputmode="numeric" value="'+esc((a.food||{}).qty||1)+'"></div></div>'+
+  (isNew?'<div class="two"><div class="f"><label for="f_last">Última refeição (opcional)</label><input id="f_last" type="date" max="'+today()+'"></div><div class="f"><label for="f_w">Peso atual em g (opcional)</label><input id="f_w" type="number" min="0" step="0.1" inputmode="decimal"></div></div>':'')+
+  '<div class="f"><label for="f_photo">Fotografia</label><input id="f_photo" type="file" accept="image/*"></div>'+
+  '<div class="f"><label for="f_notes">Notas</label><textarea id="f_notes" maxlength="2000" placeholder="Temperamento, veterinário, origem…">'+esc(a.notes||'')+'</textarea></div>'+
+  '<div class="acts"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn pri">Guardar</button></div>'+
+  (isNew?'':'<div class="acts"><button type="button" class="btn bad" data-act="delask">Apagar animal</button></div>')+'</form>');
+  $('#sheet').dataset.photo=a.photo||'';$('#sheet').dataset.ivTouched='';
+}
+function spOpts(cat,sel){return opts(SP.filter(s=>s.cat===cat||s.id==='outro').map(s=>[s.id,s.n]),sel)}
+
+function feedForm(a,d){
+  const f=a.food||{};
+  openSheet('<h3>Refeição · '+esc(a.name)+'</h3><form id="ff">'+
+  '<div class="seg" style="margin-bottom:12px"><button type="button" class="y" data-act="out" data-v="feed" aria-pressed="true">Comeu</button><button type="button" class="n" data-act="out" data-v="refuse" aria-pressed="false">Recusou</button></div>'+
+  '<div class="f"><label for="e_d">Data</label><input id="e_d" type="date" required value="'+esc(d||today())+'" max="'+today()+'"></div>'+
+  '<div class="f"><label for="e_food">Comida</label><select id="e_food">'+opts(FOODS,f.type)+'</select></div>'+
+  '<div class="two"><div class="f"><label for="e_size">Tamanho / peso</label><input id="e_size" value="'+esc(f.size||'')+'" placeholder="Ex.: +30 g"></div><div class="f"><label for="e_qty">Quantidade</label><input id="e_qty" type="number" min="1" max="50" inputmode="numeric" value="'+esc(f.qty||1)+'"></div></div>'+
+  '<div class="f" id="e_rw" style="display:none"><label for="e_retry">Tentar de novo daqui a (dias)</label><input id="e_retry" type="number" min="1" max="120" inputmode="numeric" value="'+esc(a.iv)+'"></div>'+
+  '<div class="f"><label for="e_txt">Nota</label><input id="e_txt" maxlength="200" placeholder="Opcional"></div>'+
+  '<p class="muted small" id="e_hint"></p>'+
+  '<div class="acts"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn pri">Guardar</button></div></form>');
+  $('#sheet').dataset.out='feed';$('#sheet').dataset.aid=a.id;hint(a);
+}
+function hint(a){const o=$('#sheet').dataset.out,d=$('#e_d').value||today(),gap=o==='refuse'?Number($('#e_retry').value)||a.iv:a.iv;$('#e_hint').textContent='Próxima refeição fica marcada para '+fmt(addD(d,gap))+'.'}
+function evForm(a,k,d){
+  openSheet('<h3>'+EV[k]+' · '+esc(a.name)+'</h3><form id="ef" data-k="'+k+'">'+
+  '<div class="f"><label for="e_d">Data</label><input id="e_d" type="date" required value="'+esc(d||today())+'" max="'+today()+'"></div>'+
+  (k==='weight'?'<div class="f"><label for="e_g">Peso (g)</label><input id="e_g" type="number" min="0" step="0.1" inputmode="decimal" required></div>':'')+
+  '<div class="f"><label for="e_txt">'+(k==='note'?'Nota':'Nota (opcional)')+'</label><input id="e_txt" maxlength="300" '+(k==='note'?'required':'')+' placeholder="'+(k==='shed'?'Ex.: muda completa, olhos ok':'')+'"></div>'+
+  '<div class="acts"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn pri">Guardar</button></div></form>');
+}
+function dayForm(a,d){
+  const evs=(a.events||[]).filter(e=>e.d===d);
+  const future=d>today();
+  openSheet('<h3 style="text-transform:capitalize">'+esc(fmt(d))+'</h3>'+(evs.length?'<div class="rows" style="margin-bottom:8px">'+evs.map(e=>'<div class="row"><span class="tag '+e.t+'">'+EV[e.t]+'</span><span class="muted small">'+evLine(e)+'</span><button class="x" data-act="delev" data-eid="'+esc(e.id)+'" aria-label="Apagar">✕</button></div>').join('')+'</div>':'<p class="muted">'+(future?'Dia futuro — só podes registar até hoje.':'Nada registado neste dia.')+'</p>')+
+  (future?'':'<div class="quick">'+['feed','shed','weight','clean','note'].map(k=>'<button class="btn" data-act="add" data-k="'+k+'" data-d="'+d+'">+ '+(k==='feed'?'Refeição':EV[k])+'</button>').join('')+'</div>')+
+  '<div class="acts"><button class="btn" data-act="close">Fechar</button></div>');
+}
+function settings(){
+  if(cfg.cal==='google')loadGis().catch(()=>{});
+  openSheet('<h3>Dados e lembretes</h3><p class="muted">Os teus animais estão guardados só neste telemóvel. Faz uma cópia de segurança de vez em quando (e antes de trocares de telemóvel).</p>'+
+  '<div class="acts"><button class="btn" data-act="export">Exportar cópia (.json)</button><button class="btn" data-act="import">Importar cópia</button></div>'+
+  '<h3 style="margin-top:22px;font-size:17px">Lembretes no calendário</h3>'+
+  '<div class="f"><label for="s_mode">Como criar os lembretes</label><select id="s_mode">'+opts([['ics','Botão “Adicionar ao calendário” (qualquer telemóvel)'],['google','Automático no Google Calendar'],['off','Sem lembretes']],cfg.cal)+'</select></div>'+
+  '<div class="f"><label for="s_hour">Hora do aviso</label><input id="s_hour" type="time" value="'+esc(cfg.hour)+'"></div>'+
+  (cfg.cal==='ics'?'<p class="muted small">Depois de confirmares uma refeição aparece um botão que abre o lembrete da próxima no calendário do telemóvel, com alerta à hora escolhida. Também tens este botão em cada animal.</p>':'')+
+  (cfg.cal==='google'?'<div class="f"><label for="s_cid">Client ID da Google</label><input id="s_cid" value="'+esc(cfg.clientId)+'" placeholder="123…apps.googleusercontent.com" autocomplete="off" autocapitalize="off" spellcheck="false"></div><p class="muted small">Cria-se uma vez, seguindo o guia LEIA-ME (cerca de 10 minutos). Depois, cada refeição confirmada marca a próxima no Google Calendar e apaga o lembrete anterior.</p><button class="btn pri full" data-act="glink">Ligar à Google e criar lembretes</button>':'')+
+  '<p class="muted small" id="calst" style="margin-top:10px">'+esc(calMsg)+'</p>'+
+  '<div class="acts"><button class="btn" data-act="close">Fechar</button></div>');
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',async ev=>{
+  const b=ev.target.closest('[data-act]');
+  if(!b){if(ev.target.id==='ov')closeSheet();return}
+  const act=b.dataset.act,a=animals[b.dataset.id||st.aid];
+  if(act==='feed'){ev.stopPropagation();if(animals[b.dataset.id])feedForm(animals[b.dataset.id]);return}
+  if(act==='open'){st.view='animal';st.aid=b.dataset.id;st.tab='cal';st.month=null;render();scrollTo(0,0)}
+  else if(act==='home'){st.view='home';render();scrollTo(0,0)}
+  else if(act==='new')animalForm();
+  else if(act==='edit'&&a)animalForm(a);
+  else if(act==='close')closeSheet();
+  else if(act==='tab'){st.tab=b.dataset.t;render()}
+  else if(act==='mon'){let[y,m]=st.month;m+=Number(b.dataset.v);if(m<0){m=11;y--}if(m>11){m=0;y++}st.month=[y,m];render()}
+  else if(act==='day'&&a)dayForm(a,b.dataset.d);
+  else if(act==='add'&&a){b.dataset.k==='feed'?feedForm(a,b.dataset.d):evForm(a,b.dataset.k,b.dataset.d)}
+  else if(act==='out'){$('#sheet').dataset.out=b.dataset.v;document.querySelectorAll('[data-act=out]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('#e_rw').style.display=b.dataset.v==='refuse'?'grid':'none';hint(animals[$('#sheet').dataset.aid]||animals[st.aid])}
+  else if(act==='delev'&&a){const e=(a.events||[]).find(x=>x.id===b.dataset.eid);if(!e)return;const c=structuredClone(a);c.events=c.events.filter(x=>x.id!==e.id);persist(c);closeSheet();toast('Registo apagado');if(e.t==='feed'||e.t==='refuse')syncCal(a.id,tokFor())}
+  else if(act==='delask'&&a)openSheet('<h3>Apagar '+esc(a.name)+'?</h3><p class="muted">Todos os registos deste animal serão apagados. Não dá para desfazer.</p><div class="acts"><button class="btn" data-act="close">Cancelar</button><button class="btn bad" data-act="delyes">Apagar</button></div>');
+  else if(act==='delyes'&&a){delCal(a,tokFor());removeA(a.id);closeSheet();st.view='home';render();toast('Animal apagado')}
+  else if(act==='settings')settings();
+  else if(act==='glink'){const tp=needToken();tp.catch(()=>{});$('#calst').textContent='A ligar à Google…';syncAll(tp)}
+  else if(act==='ics'&&animals[b.dataset.id])addToCalendar(animals[b.dataset.id]);
+  else if(act==='export')doExport();
+  else if(act==='import')$('#imp').click();
+});
+$('#fab').addEventListener('click',()=>animalForm());
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet();if((e.key==='Enter'||e.key===' ')&&e.target.matches('.card')){e.preventDefault();e.target.click()}});
+document.addEventListener('input',e=>{
+  if(e.target.id==='f_iv')$('#sheet').dataset.ivTouched='1';
+  if(e.target.id==='s_cid'){cfg.clientId=e.target.value.trim();tc=null;gTok=null;saveCfg()}
+  if(e.target.id==='e_d'||e.target.id==='e_retry'){const a=animals[$('#sheet').dataset.aid]||animals[st.aid];if(a&&$('#e_hint'))hint(a)}
+});
+document.addEventListener('change',async e=>{
+  const t=e.target;
+  if(t.id==='f_cat'){$('#f_sp').innerHTML=spOpts(t.value,'');spChanged()}
+  else if(t.id==='f_sp')spChanged();
+  else if(t.id==='s_mode'){cfg.cal=t.value;saveCfg();calMsg='';settings()}
+  else if(t.id==='s_hour'){cfg.hour=t.value||'09:00';saveCfg();toast('Hora guardada — vale para os próximos lembretes')}
+  else if(t.id==='f_photo'&&t.files[0]){try{$('#sheet').dataset.photo=await shrink(t.files[0]);toast('Fotografia pronta')}catch(err){toast('Não foi possível ler a imagem')}}
+  else if(t.id==='imp'&&t.files[0]){try{const data=JSON.parse(await t.files[0].text());const list=Array.isArray(data.animals)?data.animals:[];let n=0;list.forEach(a=>{if(a&&typeof a.id==='string'&&/^[A-Za-z0-9_-]{1,60}$/.test(a.id)&&a.id!=='settings'&&a.name){a.events=Array.isArray(a.events)?a.events:[];a.iv=Number(a.iv)||7;persist(a);n++}});closeSheet();toast(n+' '+plural(n,'animal importado','animais importados'))}catch(err){toast('Ficheiro inválido')}t.value=''}
+});
+function spChanged(){const sp=spById($('#f_sp').value);$('#morphs').innerHTML=opts(sp.m);$('#f_spnw').style.display=sp.id==='outro'?'grid':'none';if(!$('#sheet').dataset.ivTouched)$('#f_iv').value=sp.iv;$('#f_food').value=sp.fd}
+function shrink(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);img.onload=()=>{const S=256,c=document.createElement('canvas'),r=Math.min(1,S/Math.max(img.width,img.height));c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',.8))};img.onerror=()=>{URL.revokeObjectURL(u);rej()};img.src=u})}
+document.addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,v=id=>($('#'+id)||{}).value||'';
+  if(f.id==='af'){
+    const old=animals[f.dataset.id],sp=$('#f_sp').value;
+    const a=old?structuredClone(old):{id:nid('a'),events:[],created:today()};
+    Object.assign(a,{name:v('f_name').trim()||'Sem nome',cat:$('#f_cat').value,sp,spName:sp==='outro'?v('f_spn').trim():'',morph:v('f_morph').trim(),sex:v('f_sex'),iv:Math.max(1,Number(v('f_iv'))||7),born:v('f_born'),food:{type:v('f_food'),size:v('f_size').trim(),qty:Math.max(1,Number(v('f_qty'))||1)},notes:v('f_notes').trim(),photo:$('#sheet').dataset.photo||''});
+    if(!old){if(v('f_last'))a.events.push({id:nid('e'),t:'feed',d:v('f_last'),food:a.food.type,size:a.food.size,qty:a.food.qty});if(v('f_w'))a.events.push({id:nid('e'),t:'weight',d:today(),g:Number(v('f_w'))})}
+    closeSheet();persist(a);toast(old?'Guardado':a.name+' adicionado');if(!old||old.iv!==a.iv)syncCal(a.id,tokFor());
+  }else if(f.id==='ff'){
+    const a=structuredClone(animals[$('#sheet').dataset.aid]||animals[st.aid]);const o=$('#sheet').dataset.out;
+    const e={id:nid('e'),t:o,d:v('e_d')||today(),food:v('e_food'),size:v('e_size').trim(),qty:Math.max(1,Number(v('e_qty'))||1),txt:v('e_txt').trim()};
+    if(o==='refuse')e.retry=Math.max(1,Number(v('e_retry'))||a.iv);else a.food={type:e.food,size:e.size,qty:e.qty};
+    a.events=(a.events||[]).concat(e);closeSheet();persist(a);
+    afterFeed(a,o);syncCal(a.id,tokFor());
+  }else if(f.id==='ef'){
+    const a=structuredClone(animals[st.aid]),k=f.dataset.k,e={id:nid('e'),t:k,d:v('e_d')||today(),txt:v('e_txt').trim()};
+    if(k==='weight')e.g=Math.round(Number(v('e_g'))*10)/10;
+    a.events=(a.events||[]).concat(e);closeSheet();persist(a);toast(EV[k]+' registada');
+  }
+});
+// feed button from home needs to know which animal
+
+function doExport(){
+  const json=JSON.stringify({app:'terrario',version:1,exported:new Date().toISOString(),animals:Object.values(animals)},null,1);
+  downloadFile('terrario-'+today()+'.json',json,'application/json');toast('Cópia exportada');
+}
+
+/* ---------- arranque ---------- */
+render();
+if(cfg.cal==='google'&&cfg.clientId)loadGis().catch(()=>{});
+try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
+}
+</script>
+</body>
+</html>
